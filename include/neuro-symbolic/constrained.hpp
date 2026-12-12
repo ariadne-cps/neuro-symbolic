@@ -28,8 +28,9 @@
 #ifndef ARIADNE_NEURO_SYMBOLIC_CONSTRAINED_HPP
 #define ARIADNE_NEURO_SYMBOLIC_CONSTRAINED_HPP
 
-#include "neural-function/validated.hpp"
 #include "set/function_set.hpp"
+
+#include "neural-function/validated.hpp"
 
 namespace Ariadne {
 

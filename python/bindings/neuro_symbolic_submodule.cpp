@@ -31,9 +31,9 @@
 
 #include "pybind11.hpp"
 
-#include "neuro-symbolic/neuro_symbolic.hpp"
 #include "neuro-symbolic/constrained.hpp"
 #include "neuro-symbolic/expression.hpp"
+#include "neuro-symbolic/neuro_symbolic.hpp"
 
 using namespace Ariadne;
 
@@ -70,6 +70,5 @@ void neuro_symbolic_submodule(pybind11::module& module) {
         .def("snapshot", &NeuroSymbolicEvaluator::snapshot, pybind11::return_value_policy::reference_internal)
         .def("constrained_taylor", [](const NeuroSymbolicEvaluator& evaluator, const pybind11::list& inputs) { return evaluator.constrained_taylor(taylor_models_from_python(inputs)); }, pybind11::arg("inputs"))
         .def("branched_taylor", [](const NeuroSymbolicEvaluator& evaluator, const pybind11::list& inputs, SizeType max_branches) { return constrained_sets_to_python(
-                                                                                                                                         evaluator.branched_taylor(taylor_models_from_python(inputs), max_branches)); }, pybind11::arg("inputs"), pybind11::arg("max_branches") = 1024u);
-
+                                                                                                                                       evaluator.branched_taylor(taylor_models_from_python(inputs), max_branches)); }, pybind11::arg("inputs"), pybind11::arg("max_branches") = 1024u);
 }

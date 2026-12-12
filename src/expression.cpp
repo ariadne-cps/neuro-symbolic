@@ -27,7 +27,6 @@
  */
 
 #include "neuro-symbolic/expression.hpp"
-#include "neural-function/layers.hpp"
 
 #include <stdexcept>
 #include <utility>
@@ -35,6 +34,8 @@
 
 #include "numeric/builtin.hpp"
 #include "numeric/real.hpp"
+
+#include "neural-function/layers.hpp"
 
 namespace Ariadne {
 namespace {

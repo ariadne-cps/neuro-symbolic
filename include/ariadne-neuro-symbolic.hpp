@@ -28,10 +28,10 @@
 #ifndef ARIADNE_NEURO_SYMBOLIC_MODULE_HPP
 #define ARIADNE_NEURO_SYMBOLIC_MODULE_HPP
 
-#include "ariadne-neural-function.hpp"
 #include "ariadne-expression-set.hpp"
-#include "neuro-symbolic/neuro_symbolic.hpp"
+#include "ariadne-neural-function.hpp"
 #include "neuro-symbolic/constrained.hpp"
 #include "neuro-symbolic/expression.hpp"
+#include "neuro-symbolic/neuro_symbolic.hpp"
 
 #endif // ARIADNE_NEURO_SYMBOLIC_MODULE_HPP

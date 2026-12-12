@@ -313,8 +313,6 @@ class TestTaylor : public Testing::ContextFixture {
         ARIADNE_TESTING_EXPECT_THROWS(std::overflow_error,
                                       (void)NeuralValidatedEvaluator(evaluator.snapshot()).taylor(Vector<ValidatedTaylorModelDP>{upper_overflow}));
     }
-
-
 };
 
 int main(int argc, char** argv) {
