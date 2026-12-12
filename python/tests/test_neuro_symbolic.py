@@ -24,6 +24,8 @@
 
 import math
 
+import pyariadne_neuro_symbolic as a
+
 import pytest
 
 from pyariadne_neuro_symbolic import (
@@ -160,3 +162,26 @@ def test_specialist_relu_graph_and_branches():
     # Neural Function's numerical adapter remains accessible through the
     # dependency, not through a duplicate Python class registration.
     assert len(NeuralValidatedEvaluator(snap).taylor([x])) == 1
+
+
+def test_neural_symbolic_expansion():
+    x = a.RealVariable("x")
+    for activation in (a.NeuralActivation.Identity, a.NeuralActivation.Relu,
+                       a.NeuralActivation.Tanh, a.NeuralActivation.Sigmoid,
+                       a.NeuralActivation.Softplus):
+        network = a.NeuralNetwork(1, [a.NeuralDenseLayerSpec(1, activation)])
+        snapshot = a.NeuralParameterSnapshot(network, [2.0, 0.5])
+        expressions = a.make_expression(snapshot, a.RealSpace([x]))
+        assert len(expressions) == 1
+
+    network = a.NeuralNetwork(2, [a.NeuralDenseLayerSpec(1, a.NeuralActivation.Identity)])
+    snapshot = a.NeuralParameterSnapshot(network, [2.0, -3.0, 0.5])
+    y = a.RealVariable("y")
+    assert len(a.make_expression(snapshot, a.RealSpace([x, y]))) == 1
+    assert len(a.make_expression(snapshot, a.RealSpace([y, x]))) == 1
+    try:
+        a.make_expression(snapshot, a.RealSpace([x]))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Wrong neural input space dimension was accepted")

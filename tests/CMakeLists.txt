@@ -3,6 +3,7 @@ include(CTest)
 set(UNIT_TESTS
     test_neuro_symbolic
     test_taylor
+    test_expression
     test_umbrella
 )
 foreach(TEST IN LISTS UNIT_TESTS)

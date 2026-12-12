@@ -33,6 +33,7 @@
 
 #include "neuro-symbolic/neuro_symbolic.hpp"
 #include "neuro-symbolic/constrained.hpp"
+#include "neuro-symbolic/expression.hpp"
 
 using namespace Ariadne;
 
@@ -62,6 +63,7 @@ pybind11::list constrained_sets_to_python(const List<ValidatedConstrainedImageSe
 
 void neuro_symbolic_submodule(pybind11::module& module) {
     module.def("neuro_symbolic_version", &neuro_symbolic_version);
+    module.def("make_expression", [](const NeuralParameterSnapshot& snapshot, const Space<Real>& space) { return make_expression(snapshot, space); }, pybind11::arg("snapshot"), pybind11::arg("space"));
 
     pybind11::class_<NeuroSymbolicEvaluator>(module, "NeuroSymbolicEvaluator")
         .def(pybind11::init<NeuralParameterSnapshot>(), pybind11::arg("snapshot"))

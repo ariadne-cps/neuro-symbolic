@@ -53,6 +53,17 @@ auto graph = evaluator.constrained_taylor(taylor_inputs);
 auto branches = evaluator.branched_taylor(taylor_inputs, 1024u);
 ```
 
+## Explicit symbolic expansion
+
+`make_expression(snapshot, space)` converts a frozen network over an ordered
+`Space<Real>` into a vector of scalar `Expression<Real>` DAGs. It preserves
+exact dyadic coefficients and all five activation definitions; the argument
+space defines the order of the input coordinates. The result supports
+ordinary Symbolic evaluation, simplification and differentiation where defined.
+Expansion may be large and is not the native Function evaluation path.
+The same API is exported in Python. Shared affine traversal and activation
+dispatch are supplied by Neural Function.
+
 ## Build and test
 
 ```sh

@@ -319,3 +319,16 @@ of the specialist methods. All internal module names change to Neuro-Symbolic.
 The external repository rename and CI validation follow this change.
 The explicit neural symbolic expansion currently in Reasoning is a separate
 migration (P05), not part of this commit.
+
+
+## P05 — explicit symbolic expansion (2026-12-12)
+
+The snapshot/space overload of make_expression, formerly owned by Reasoning,
+is implemented in neuro-symbolic/expression.hpp and src/expression.cpp.
+The original C++ and Python regression cases are retained. The implementation
+uses neural_evaluate_layers and neural_activate from Neural Function, keeping
+Symbolic's exact dyadic Real construction and sigmoid/softplus operations.
+The public signature is unchanged. This is explicit expansion, distinct from
+retained Function applications in Symbolic. The original Reasoning implementation
+is removed only after validating the receiving module; no additional direct
+production dependencies are introduced.
