@@ -302,3 +302,20 @@ recovered from Git history for a separate move into Reasoning.
 Validated bounds and Taylor/image-set algorithms were not intentionally
 changed. Build, standalone install, C++/Python tests and CI results
 must be checked after this commit.
+
+
+## P04 — separation and module rename (2026-12-12)
+
+The preceding journal describes the historical Neural Set implementation.
+Neural Function now owns the numerical evaluator and its Python class.
+Neuro-Symbolic retains only constrained and branched Taylor image-set
+construction in NeuroSymbolicEvaluator. Both specialist algorithms use the
+shared affine-neuron and activation policies in neural-function/layers.hpp.
+No change is intended to the mathematical complementarity or branch guards.
+Direct dependencies change from ANN and Set to Neural Function and Expression Set.
+The numerical-only C++ tests already migrated to Neural Function are no longer
+duplicated here. Python retains numerical integration tests and adds coverage
+of the specialist methods. All internal module names change to Neuro-Symbolic.
+The external repository rename and CI validation follow this change.
+The explicit neural symbolic expansion currently in Reasoning is a separate
+migration (P05), not part of this commit.

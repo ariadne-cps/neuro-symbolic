@@ -1,4 +1,4 @@
-# Neural Set standalone tutorial — C++ and Python parity
+# Neuro-Symbolic standalone tutorial — C++ and Python parity
 
 Both tutorials cover the **same six examples** and use the same frozen
 networks and mathematical operations:
@@ -10,9 +10,8 @@ networks and mathematical operations:
 5. Explicit ReLU activation branches as an alternative.
 6. Validated interval propagation for all five Neural activations.
 
-The Python version uses the native existing Ariadne classes. NeuralSet
-provides bindings for the adapter methods; it does
-**not** create another Taylor-model, set, Python type.
+The Python version uses the native existing Ariadne classes. NeuroSymbolic
+provides bindings for the constrained and branched adapters. Neural Function owns numerical evaluation and its Python bindings; neither module duplicates Taylor-model or set Python types.
 Python lists are accepted for Taylor-model input vectors because Function
 does not independently export `Vector<ValidatedTaylorModelDP>`.
 
@@ -25,8 +24,8 @@ image set; it can be expensive or inconclusive for complementarity constraints.
 ```sh
 cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/install
 cmake --build build
-./build/tutorial_neural_set
-python tutorial_neural_set.py
+./build/tutorial_neuro_symbolic
+python tutorial_neuro_symbolic.py
 ```
 
 These are standalone examples. Run them explicitly using the commands
@@ -36,4 +35,4 @@ Unit tests and coverage are maintained separately in `tests/` and
 
 These examples illustrate sound enclosures but do not constitute
 independent formal proofs of all network behaviours. See
-`../doc/neural_set_design.md` for the exact mathematical contracts.
+`../doc/neuro_symbolic_design.md` for the exact mathematical contracts.

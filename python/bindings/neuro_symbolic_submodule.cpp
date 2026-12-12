@@ -1,28 +1,28 @@
 /***************************************************************************
- *            neural_set_submodule.cpp
+ *            neuro_symbolic_submodule.cpp
  *
  *  Copyright  2026  Luca Geretti
  *
  ****************************************************************************/
 
 /*
- *  This file is part of Ariadne Neural Set.
+ *  This file is part of Ariadne Neuro-Symbolic.
  *
- *  Ariadne Neural Set is free software: you can redistribute it and/or
+ *  Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
  *  modify it under the terms of the GNU General Public License as published
  *  by the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  *
- *  Ariadne Neural Set is distributed in the hope that it will be useful,
+ *  Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+ *  along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** @file python/bindings/neural_set_submodule.cpp
+/** @file python/bindings/neuro_symbolic_submodule.cpp
  *  @brief Expose validated neural evaluation and Taylor models to Python.
  */
 
@@ -31,8 +31,8 @@
 
 #include "pybind11.hpp"
 
-#include "neural-set/neural_set.hpp"
-#include "neural-set/validated.hpp"
+#include "neuro-symbolic/neuro_symbolic.hpp"
+#include "neuro-symbolic/constrained.hpp"
 
 using namespace Ariadne;
 
@@ -51,13 +51,6 @@ Vector<ValidatedTaylorModelDP> taylor_models_from_python(const pybind11::list& i
     return result;
 }
 
-pybind11::list taylor_models_to_python(const Vector<ValidatedTaylorModelDP>& models) {
-    pybind11::list result;
-    for (SizeType i = 0u; i < models.size(); ++i)
-        result.append(pybind11::cast(models[i]));
-    return result;
-}
-
 pybind11::list constrained_sets_to_python(const List<ValidatedConstrainedImageSet>& sets) {
     pybind11::list result;
     for (const auto& set: sets)
@@ -67,20 +60,14 @@ pybind11::list constrained_sets_to_python(const List<ValidatedConstrainedImageSe
 
 } // namespace
 
-void neural_set_submodule(pybind11::module& module) {
-    module.def("neural_set_version", &neural_set_version);
+void neuro_symbolic_submodule(pybind11::module& module) {
+    module.def("neuro_symbolic_version", &neuro_symbolic_version);
 
-    pybind11::class_<NeuralValidatedEvaluator>(module, "NeuralValidatedEvaluator")
+    pybind11::class_<NeuroSymbolicEvaluator>(module, "NeuroSymbolicEvaluator")
         .def(pybind11::init<NeuralParameterSnapshot>(), pybind11::arg("snapshot"))
-        .def("bounds", pybind11::overload_cast<const FloatDPExactBox&>(&NeuralValidatedEvaluator::bounds, pybind11::const_), pybind11::arg("input_box"))
-        .def("bounds", pybind11::overload_cast<const FloatDPBoundsVector&>(&NeuralValidatedEvaluator::bounds, pybind11::const_), pybind11::arg("input_bounds"))
-        .def("bounds", pybind11::overload_cast<const FloatDPBallVector&>(&NeuralValidatedEvaluator::bounds, pybind11::const_), pybind11::arg("input_balls"))
-        .def("taylor", [](const NeuralValidatedEvaluator& evaluator, const pybind11::list& inputs) { return taylor_models_to_python(evaluator.taylor(taylor_models_from_python(inputs))); }, pybind11::arg("inputs"))
-        .def("constrained_taylor", [](const NeuralValidatedEvaluator& evaluator, const pybind11::list& inputs) { return evaluator.constrained_taylor(taylor_models_from_python(inputs)); }, pybind11::arg("inputs"))
-        .def("branched_taylor", [](const NeuralValidatedEvaluator& evaluator, const pybind11::list& inputs, SizeType max_branches) { return constrained_sets_to_python(
+        .def("snapshot", &NeuroSymbolicEvaluator::snapshot, pybind11::return_value_policy::reference_internal)
+        .def("constrained_taylor", [](const NeuroSymbolicEvaluator& evaluator, const pybind11::list& inputs) { return evaluator.constrained_taylor(taylor_models_from_python(inputs)); }, pybind11::arg("inputs"))
+        .def("branched_taylor", [](const NeuroSymbolicEvaluator& evaluator, const pybind11::list& inputs, SizeType max_branches) { return constrained_sets_to_python(
                                                                                                                                          evaluator.branched_taylor(taylor_models_from_python(inputs), max_branches)); }, pybind11::arg("inputs"), pybind11::arg("max_branches") = 1024u);
 
-    module.def("neural_validated_bounds",
-               &neural_validated_bounds,
-               pybind11::arg("snapshot"), pybind11::arg("input_box"));
 }

@@ -1,12 +1,12 @@
 [submodule "bui"]
 	path = ss/bui
 	url = https://github.com/ariadne-cps/build
-[submodule "ann"]
-	path = ss/ann
-	url = https://github.com/ariadne-cps/ann
-[submodule "set"]
-	path = ss/set
-	url = https://github.com/ariadne-cps/set
+[submodule "nfu"]
+	path = ss/nfu
+	url = https://github.com/ariadne-cps/neural-function
+[submodule "exs"]
+	path = ss/exs
+	url = https://github.com/ariadne-cps/expression-set
 [submodule "tst"]
 	path = ss/tst
 	url = https://github.com/ariadne-cps/testing

@@ -6,24 +6,24 @@
  ****************************************************************************/
 
 /*
- *  This file is part of Ariadne Neural Set.
+ *  This file is part of Ariadne Neuro-Symbolic.
  *
- *  Ariadne Neural Set is free software: you can redistribute it and/or
+ *  Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
  *  modify it under the terms of the GNU General Public License as published
  *  by the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  *
- *  Ariadne Neural Set is distributed in the hope that it will be useful,
+ *  Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+ *  along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
  */
 
 /** @file src/taylor.cpp
- *  @brief Implement validated Taylor propagation and constrained neural representations.
+ *  @brief Implement constrained and branched neural Taylor representations.
  */
 
 #include <cmath>
@@ -34,7 +34,8 @@
 #include "function/taylor_function.hpp"
 #include "numeric/builtin.hpp"
 
-#include "neural-set/validated.hpp"
+#include "neuro-symbolic/constrained.hpp"
+#include "neural-function/layers.hpp"
 
 namespace Ariadne {
 namespace {
@@ -53,63 +54,19 @@ void check_finite_taylor(const ValidatedTaylorModelDP& model) {
 
 ValidatedTaylorModelDP activate_taylor(
     const ValidatedTaylorModelDP& value, NeuralActivation activation) {
-    switch (activation) {
-        case NeuralActivation::Relu:
-            return max(value, value.create_constant(exact_taylor_parameter(0.0)));
-        case NeuralActivation::Tanh:
-            return tanh(value);
-        case NeuralActivation::Sigmoid:
-            return rec(1 + exp(-value));
-        case NeuralActivation::Softplus:
-            return log(1 + exp(value));
-        // NeuralNetwork validates the immutable activation; the remaining
-        // supported case is Identity.
-        default:
-            return value;
-    }
+    return neural_activate_elementary(
+        value, activation,
+        [](const ValidatedTaylorModelDP& x, double c) { return x.create_constant(exact_taylor_parameter(c)); },
+        [](const ValidatedTaylorModelDP& x) { return 1 + x; });
 }
 
 } // namespace
 
-Vector<ValidatedTaylorModelDP> NeuralValidatedEvaluator::taylor(
-    const Vector<ValidatedTaylorModelDP>& input) const {
-    const auto& network = snapshot_.network();
-    if (input.size() != network.input_dimension())
-        throw std::invalid_argument("Wrong number of neural Taylor inputs");
+NeuroSymbolicEvaluator::NeuroSymbolicEvaluator(NeuralParameterSnapshot snapshot)
+    : snapshot_(std::move(snapshot)) {}
 
-    const auto parameter_dimension = input[0].argument_size();
-    std::vector<ValidatedTaylorModelDP> state;
-    state.reserve(input.size());
-    for (SizeType i = 0; i < input.size(); ++i) {
-        if (input[i].argument_size() != parameter_dimension)
-            throw std::invalid_argument("Incompatible neural Taylor parameter dimensions");
-        check_finite_taylor(input[i]);
-        state.push_back(input[i]);
-    }
-
-    const auto& parameters = snapshot_.values();
-    for (const auto& layer: network.layers()) {
-        std::vector<ValidatedTaylorModelDP> output;
-        output.reserve(layer.outputs);
-        for (std::size_t o = 0; o < layer.outputs; ++o) {
-            auto sum = state[0].create_constant(
-                exact_taylor_parameter(parameters[layer.biases_offset + o]));
-            for (std::size_t i = 0; i < layer.inputs; ++i) {
-                sum += state[i] * exact_taylor_parameter(
-                                      parameters[layer.weights_offset + o * layer.inputs + i]);
-                check_finite_taylor(sum);
-            }
-            auto activated = activate_taylor(sum, layer.activation);
-            check_finite_taylor(activated);
-            output.push_back(std::move(activated));
-        }
-        state.swap(output);
-    }
-
-    Vector<ValidatedTaylorModelDP> result(state.size(), state[0]);
-    for (SizeType i = 0; i < state.size(); ++i)
-        result[i] = state[i];
-    return result;
+const NeuralParameterSnapshot& NeuroSymbolicEvaluator::snapshot() const noexcept {
+    return snapshot_;
 }
 
 namespace {
@@ -144,7 +101,7 @@ ValidatedConstraint relu_parameter_guard(
 } // namespace
 
 List<ValidatedConstrainedImageSet>
-    NeuralValidatedEvaluator::branched_taylor(
+    NeuroSymbolicEvaluator::branched_taylor(
         const Vector<ValidatedTaylorModelDP>& input,
         SizeType max_branches) const {
     const auto& network = snapshot_.network();
@@ -167,18 +124,21 @@ List<ValidatedConstrainedImageSet>
     std::vector<TaylorActivationBranch> branches;
     branches.push_back(std::move(initial));
 
-    const auto& parameters = snapshot_.values();
-    for (const auto& layer: network.layers()) {
+    const auto& layers = network.layers();
+    for (SizeType l = 0u; l < layers.size(); ++l) {
+        const auto& layer = layers[l];
         for (SizeType o = 0u; o < layer.outputs; ++o) {
             std::vector<TaylorActivationBranch> advanced;
             for (auto& branch: branches) {
-                auto pre = branch.state[0].create_constant(
-                    exact_taylor_parameter(parameters[layer.biases_offset + o]));
-                for (SizeType i = 0u; i < layer.inputs; ++i) {
-                    pre += branch.state[i] * exact_taylor_parameter(
-                                                 parameters[layer.weights_offset + o * layer.inputs + i]);
-                    check_finite_taylor(pre);
-                }
+                const auto pre = neural_affine_neuron(
+                    snapshot_, l, o, branch.state,
+                    [](const ValidatedTaylorModelDP& x, double c) {
+                        return x.create_constant(exact_taylor_parameter(c));
+                    },
+                    [](ValidatedTaylorModelDP& sum, double w, const ValidatedTaylorModelDP& x) {
+                        sum += x * exact_taylor_parameter(w);
+                        check_finite_taylor(sum);
+                    });
 
                 if (layer.activation == NeuralActivation::Relu) {
                     const auto range = pre.range();
@@ -276,7 +236,7 @@ ValidatedScalarMultivariateFunction polynomial_of_taylor(
 
 } // namespace
 
-ValidatedConstrainedImageSet NeuralValidatedEvaluator::constrained_taylor(
+ValidatedConstrainedImageSet NeuroSymbolicEvaluator::constrained_taylor(
     const Vector<ValidatedTaylorModelDP>& input) const {
     const auto& network = snapshot_.network();
     const SizeType input_count = input.size();
@@ -300,37 +260,28 @@ ValidatedConstrainedImageSet NeuralValidatedEvaluator::constrained_taylor(
         auxiliary_intervals.push_back(exact_interval_from_bounds(bounds));
         interval_state.push_back(bounds);
     }
-    const auto& coefficients = snapshot_.values();
+    const auto& layers = network.layers();
     SizeType relu_count = 0u;
-    for (const auto& layer: network.layers()) {
+    for (SizeType l = 0u; l < layers.size(); ++l) {
+        const auto& layer = layers[l];
         std::vector<FloatDPBounds> interval_output;
         interval_output.reserve(layer.outputs);
         for (SizeType j = 0u; j < layer.outputs; ++j) {
-            FloatDPBounds z = exact_taylor_parameter(coefficients[layer.biases_offset + j]);
-            for (SizeType i = 0u; i < layer.inputs; ++i) {
-                z = z + exact_taylor_parameter(
-                            coefficients[layer.weights_offset + j * layer.inputs + i]) *
-                            interval_state[i];
-                exact_interval_from_bounds(z);
-            }
-            FloatDPBounds y = z;
-            switch (layer.activation) {
-                case NeuralActivation::Relu:
-                    y = max(z, exact_taylor_parameter(0.0));
-                    auxiliary_intervals.push_back(exact_interval_from_bounds(y));
-                    ++relu_count;
-                    break;
-                case NeuralActivation::Tanh:
-                    y = tanh(z);
-                    break;
-                case NeuralActivation::Sigmoid:
-                    y = sigmoid(z);
-                    break;
-                case NeuralActivation::Softplus:
-                    y = softplus(z);
-                    break;
-                default:
-                    break; // Validated Identity activation.
+            const auto z = neural_affine_neuron(
+                snapshot_, l, j, interval_state,
+                [](const FloatDPBounds&, double c) { return exact_taylor_parameter(c); },
+                [](FloatDPBounds& sum, double w, const FloatDPBounds& x) {
+                    sum = sum + exact_taylor_parameter(w) * x;
+                    exact_interval_from_bounds(sum);
+                });
+            const auto y = neural_activate(
+                z, layer.activation,
+                [](const FloatDPBounds&, double c) { return exact_taylor_parameter(c); },
+                [](const FloatDPBounds& x) { return sigmoid(x); },
+                [](const FloatDPBounds& x) { return softplus(x); });
+            if (layer.activation == NeuralActivation::Relu) {
+                auxiliary_intervals.push_back(exact_interval_from_bounds(y));
+                ++relu_count;
             }
             exact_interval_from_bounds(y);
             interval_output.push_back(y);
@@ -360,38 +311,35 @@ ValidatedConstrainedImageSet NeuralValidatedEvaluator::constrained_taylor(
     }
 
     SizeType next_relu = n + input_count;
-    for (const auto& layer: network.layers()) {
+    for (SizeType l = 0u; l < layers.size(); ++l) {
+        const auto& layer = layers[l];
         std::vector<ValidatedScalarMultivariateFunction> next;
         next.reserve(layer.outputs);
         for (SizeType j = 0u; j < layer.outputs; ++j) {
-            auto z = ValidatedScalarMultivariateFunction::constant(
-                total_count, exact_graph_parameter(coefficients[layer.biases_offset + j]));
-            for (SizeType i = 0u; i < layer.inputs; ++i)
-                z = z + state[i] * exact_graph_parameter(
-                                       coefficients[layer.weights_offset + j * layer.inputs + i]);
-            switch (layer.activation) {
-                case NeuralActivation::Relu: {
-                    const auto y = ValidatedScalarMultivariateFunction::coordinate(
-                        total_count, next_relu++);
-                    constraints.append(exact_graph_parameter(0.0) <= y);
-                    constraints.append((z - y) <= exact_graph_parameter(0.0));
-                    constraints.append(ValidatedConstraint(
-                        exact_graph_parameter(0.0), y * (y - z),
-                        exact_graph_parameter(0.0)));
-                    next.push_back(y);
-                } break;
-                case NeuralActivation::Tanh:
-                    next.push_back(tanh(z));
-                    break;
-                case NeuralActivation::Sigmoid:
-                    next.push_back(rec(1 + exp(-z)));
-                    break;
-                case NeuralActivation::Softplus:
-                    next.push_back(log(1 + exp(z)));
-                    break;
-                default: // Validated Identity activation.
-                    next.push_back(z);
-                    break;
+            const auto z = neural_affine_neuron(
+                snapshot_, l, j, state,
+                [total_count](const ValidatedScalarMultivariateFunction&, double c) {
+                    return ValidatedScalarMultivariateFunction::constant(total_count, exact_graph_parameter(c));
+                },
+                [](ValidatedScalarMultivariateFunction& sum, double w, const ValidatedScalarMultivariateFunction& x) {
+                    sum = sum + x * exact_graph_parameter(w);
+                });
+            if (layer.activation == NeuralActivation::Relu) {
+                const auto y = ValidatedScalarMultivariateFunction::coordinate(
+                    total_count, next_relu++);
+                constraints.append(exact_graph_parameter(0.0) <= y);
+                constraints.append((z - y) <= exact_graph_parameter(0.0));
+                constraints.append(ValidatedConstraint(
+                    exact_graph_parameter(0.0), y * (y - z),
+                    exact_graph_parameter(0.0)));
+                next.push_back(y);
+            } else {
+                next.push_back(neural_activate_elementary(
+                    z, layer.activation,
+                    [total_count](const ValidatedScalarMultivariateFunction&, double c) {
+                        return ValidatedScalarMultivariateFunction::constant(total_count, exact_graph_parameter(c));
+                    },
+                    [](const ValidatedScalarMultivariateFunction& x) { return 1 + x; }));
             }
         }
         state.swap(next);

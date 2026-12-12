@@ -1,32 +1,32 @@
 # /***************************************************************************
-#  *            python/tests/test_neural_set.py
+#  *            python/tests/test_neuro_symbolic.py
 #  *
 #  *  Copyright  2026  Luca Geretti
 #  *
 #  ****************************************************************************/
 
 # /*
-#  *  This file is part of Ariadne Neural Set.
+#  *  This file is part of Ariadne Neuro-Symbolic.
 #  *
-#  *  Ariadne Neural Set is free software: you can redistribute it and/or
+#  *  Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
 #  *  modify it under the terms of the GNU General Public License as published
 #  *  by the Free Software Foundation, either version 3 of the License, or
 #  *  (at your option) any later version.
 #  *
-#  *  Ariadne Neural Set is distributed in the hope that it will be useful,
+#  *  Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
 #  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
 #  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 #  *  GNU General Public License for more details.
 #  *
 #  *  You should have received a copy of the GNU General Public License
-#  *  along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+#  *  along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
 #  */
 
 import math
 
 import pytest
 
-from pyariadne_neural_set import (
+from pyariadne_neuro_symbolic import (
     NeuralActivation,
     NeuralDenseLayerSpec,
     NeuralNetwork,
@@ -40,8 +40,12 @@ from pyariadne_neural_set import (
     FloatDPBallVector,
     DoublePrecision,
     NeuralValidatedEvaluator,
+    NeuroSymbolicEvaluator,
+    SweeperDP,
+    ThresholdSweeperDP,
+    ValidatedTaylorModelDP,
     neural_validated_bounds,
-    neural_set_version,
+    neuro_symbolic_version,
     NeuralExecutionSession,
 )
 
@@ -66,7 +70,7 @@ def model(activation):
 
 
 def test_version():
-    assert neural_set_version() == "0.1.0"
+    assert neuro_symbolic_version() == "0.1.0"
 
 
 def test_exact_affine_corner_oracle():
@@ -133,3 +137,26 @@ def test_bounds_and_ball_vector_inputs():
     assert bounds[0].upper().raw().get_d() >= 3.25
     assert balls[0].lower().raw().get_d() <= bounds[0].lower().raw().get_d()
     assert balls[0].upper().raw().get_d() >= bounds[0].upper().raw().get_d()
+
+
+def test_specialist_relu_graph_and_branches():
+    dp = DoublePrecision()
+    sweeper = SweeperDP(ThresholdSweeperDP(dp, 1e-12))
+    x = ValidatedTaylorModelDP.coordinate(1, 0, sweeper)
+    snap = NeuralParameterSnapshot(
+        NeuralNetwork(1, [NeuralDenseLayerSpec(1, NeuralActivation.Relu)]),
+        [1.0, 0.0],
+    )
+    evaluator = NeuroSymbolicEvaluator(snap)
+    graph = evaluator.constrained_taylor([x])
+    assert graph.number_of_parameters() == 3
+    assert graph.number_of_constraints() == 4
+    branches = evaluator.branched_taylor([x], 2)
+    assert len(branches) == 2
+    with pytest.raises(ValueError):
+        evaluator.constrained_taylor([])
+    with pytest.raises(ValueError):
+        evaluator.branched_taylor([x], 0)
+    # Neural Function's numerical adapter remains accessible through the
+    # dependency, not through a duplicate Python class registration.
+    assert len(NeuralValidatedEvaluator(snap).taylor([x])) == 1

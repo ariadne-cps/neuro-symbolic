@@ -1,26 +1,26 @@
 # ***************************************************************************
-# *            tutorial/tutorial_neural_set.py
+# *            tutorial/tutorial_neuro_symbolic.py
 # *
 # *  Copyright  2026  Luca Geretti
 # *
 # ***************************************************************************
 #
-# This file is part of Ariadne Neural Set.
+# This file is part of Ariadne Neuro-Symbolic.
 #
-# Ariadne Neural Set is free software: you can redistribute it and/or
+# Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
 # modify it under the terms of the GNU General Public License as published
 # by the Free Software Foundation, either version 3 of the License, or
 # (at your option) any later version.
 #
-# Ariadne Neural Set is distributed in the hope that it will be useful,
+# Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+# along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
 
-from pyariadne_neural_set import (
+from pyariadne_neuro_symbolic import (
     DoublePrecision,
     FloatDP,
     FloatDPBall,
@@ -34,10 +34,11 @@ from pyariadne_neural_set import (
     NeuralNetwork,
     NeuralParameterSnapshot,
     NeuralValidatedEvaluator,
+    NeuroSymbolicEvaluator,
     SweeperDP,
     ThresholdSweeperDP,
     ValidatedTaylorModelDP,
-    neural_set_version,
+    neuro_symbolic_version,
 )
 
 
@@ -49,7 +50,7 @@ def snapshot(activation, weight, bias):
 
 
 def main():
-    print("NeuralSet", neural_set_version())
+    print("NeuroSymbolic", neuro_symbolic_version())
     dp = DoublePrecision()
 
     # 1. A smooth frozen network; binary64 parameters are exact dyadic reals
@@ -81,7 +82,7 @@ def main():
     # 4. The default ReLU representation is one constrained image set.
     #    Constraints encode Taylor remainder and exact complementarity.
     relu = snapshot(NeuralActivation.Relu, 1.0, 0.0)
-    relu_evaluator = NeuralValidatedEvaluator(relu)
+    relu_evaluator = NeuroSymbolicEvaluator(relu)
     implicit = relu_evaluator.constrained_taylor([x])
     print("Implicit ReLU parameters:", implicit.number_of_parameters())
     print("Implicit ReLU constraints:", implicit.number_of_constraints())

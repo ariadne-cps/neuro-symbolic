@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(AriadneNeuralSet VERSION 3.0)
+project(AriadneNeuroSymbolic VERSION 3.0)
 
 option(WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(BUILD_PYTHON_BINDINGS "Build Python bindings" ON)
@@ -21,11 +21,17 @@ endif()
 
 
 require_same_dependency_commit(Build CHAINS
-    "build" "ann|build" "set|build")
-require_same_dependency_commit(Logging CHAINS
-    "ann|threading|logging" "set|linear-programming|logging")
+    "build" "neural-function|build" "expression-set|build")
+require_same_dependency_commit(Function CHAINS
+    "neural-function|function"
+    "expression-set|symbolic|function"
+    "expression-set|set|constraint-solving|nonlinear-programming|function")
 require_same_dependency_commit(PythonCommon CHAINS
-    "ann|python-common"
-    "set|linear-programming|algebra|interval|numeric|foundation|python-common")
+    "neural-function|ann|python-common"
+    "expression-set|symbolic|function|geometry|algebra|interval|numeric|foundation|python-common")
+require_same_dependency_commit(Logging CHAINS
+    "neural-function|ann|threading|logging"
+    "expression-set|set|linear-programming|logging"
+    "expression-set|set|constraint-solving|nonlinear-programming|logging")
 
-ariadne_setup_module(neural-set)
+ariadne_setup_module(neuro-symbolic)

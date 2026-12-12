@@ -6,20 +6,20 @@
  ****************************************************************************/
 
 /*
- *  This file is part of Ariadne Neural Set.
+ *  This file is part of Ariadne Neuro-Symbolic.
  *
- *  Ariadne Neural Set is free software: you can redistribute it and/or
+ *  Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
  *  modify it under the terms of the GNU General Public License as published
  *  by the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  *
- *  Ariadne Neural Set is distributed in the hope that it will be useful,
+ *  Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+ *  along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
  */
 
 /** @file tests/test_taylor.cpp
@@ -33,7 +33,7 @@
 #include "logging/test_runner.hpp"
 #include "numeric/builtin.hpp"
 
-#include "ariadne-neural-set.hpp"
+#include "ariadne-neuro-symbolic.hpp"
 #include "ariadne-testing.hpp"
 
 using namespace Ariadne;
@@ -41,92 +41,6 @@ using namespace Ariadne;
 class TestTaylor : public Testing::ContextFixture {
   public:
     using ContextFixture::ContextFixture;
-
-    void test_affine_map_preserves_dependencies() {
-        const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
-        const auto x = ValidatedTaylorModelDP::coordinate(2u, 0u, swp);
-        const auto y = ValidatedTaylorModelDP::coordinate(2u, 1u, swp);
-        NeuralParameterSnapshot model(
-            NeuralNetwork(2, {
-                                 {1, NeuralActivation::Identity}
-        }),
-            {2.0, -3.0, 0.5});
-        NeuralValidatedEvaluator evaluator(model);
-        Vector<ValidatedTaylorModelDP> input{x, y};
-        const auto output = evaluator.taylor(input);
-        ARIADNE_TESTING_EXPECT_EQUAL(output.size(), SizeType{1});
-        ARIADNE_TESTING_EXPECT_EQUAL(output[0].argument_size(), SizeType{2});
-        // Evaluate on a legal parameter point in the unit box.
-        Vector<FloatDPBounds> point{
-            FloatDPBounds(ExactDouble(0.25), dp),
-            FloatDPBounds(ExactDouble(-0.5), dp)};
-        const auto actual = evaluate(output[0], point);
-        ARIADNE_TESTING_PROVE(actual.lower_raw().get_d() <= 2.5);
-        ARIADNE_TESTING_PROVE(actual.upper_raw().get_d() >= 2.5);
-        ARIADNE_TESTING_PROVE(actual.lower_raw().get_d() > 2.499999999999);
-        ARIADNE_TESTING_PROVE(actual.upper_raw().get_d() < 2.500000000001);
-        // The output must retain both parameter derivatives.
-        const auto dx = derivative(output[0], 0u).range();
-        const auto dy = derivative(output[0], 1u).range();
-        ARIADNE_TESTING_PROVE(dx.lower_bound().raw().get_d() <= 2.0);
-        ARIADNE_TESTING_PROVE(dx.upper_bound().raw().get_d() >= 2.0);
-        ARIADNE_TESTING_PROVE(dy.lower_bound().raw().get_d() <= -3.0);
-        ARIADNE_TESTING_PROVE(dy.upper_bound().raw().get_d() >= -3.0);
-
-        // A parameter-dimension mismatch must not silently discard inputs.
-        const auto incompatible = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
-        ARIADNE_TESTING_EXPECT_THROWS(std::invalid_argument,
-                                      (void)evaluator.taylor(Vector<ValidatedTaylorModelDP>{x, incompatible}));
-        ARIADNE_TESTING_EXPECT_THROWS(std::invalid_argument,
-                                      (void)evaluator.taylor(Vector<ValidatedTaylorModelDP>{x}));
-    }
-
-    void test_all_activations_are_validated() {
-        const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
-        const auto x = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
-        for (auto activation: {NeuralActivation::Identity,
-                               NeuralActivation::Relu,
-                               NeuralActivation::Tanh,
-                               NeuralActivation::Sigmoid,
-                               NeuralActivation::Softplus}) {
-            NeuralParameterSnapshot model(
-                NeuralNetwork(1, {
-                                     {1, activation}
-            }),
-                {1.0, 0.0});
-            NeuralValidatedEvaluator evaluator(model);
-            const auto output = evaluator.taylor(Vector<ValidatedTaylorModelDP>{x});
-            ARIADNE_TESTING_EXPECT_EQUAL(output.size(), SizeType{1});
-            ARIADNE_TESTING_EXPECT_EQUAL(output[0].argument_size(), SizeType{1});
-            for (ExactDouble point_value: {-0.5_x, 0.0_x, 0.5_x}) {
-                const FloatDPBounds point(point_value, dp);
-                FloatDPBounds reference = point;
-                switch (activation) {
-                    case NeuralActivation::Identity:
-                        break;
-                    case NeuralActivation::Relu:
-                        reference = max(point, FloatDPBounds(0, dp));
-                        break;
-                    case NeuralActivation::Tanh:
-                        reference = tanh(point);
-                        break;
-                    case NeuralActivation::Sigmoid:
-                        reference = sigmoid(point);
-                        break;
-                    case NeuralActivation::Softplus:
-                        reference = softplus(point);
-                        break;
-                    default:
-                        throw std::invalid_argument("Unsupported activation");
-                }
-                const auto actual = evaluate(output[0], Vector<FloatDPBounds>{point});
-                // Independent Numeric evaluation must be contained in the
-                // Taylor enclosure, including the ReLU kink at zero.
-                ARIADNE_TESTING_PROVE(actual.lower_raw().get_d() <= reference.lower_raw().get_d());
-                ARIADNE_TESTING_PROVE(actual.upper_raw().get_d() >= reference.upper_raw().get_d());
-            }
-        }
-    }
 
     void test_constrained_relu_branches() {
         const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
@@ -136,7 +50,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {1, NeuralActivation::Relu}
         }),
             {1.0, 0.0});
-        NeuralValidatedEvaluator evaluator(model);
+        NeuroSymbolicEvaluator evaluator(model);
         const auto branches = evaluator.branched_taylor(Vector<ValidatedTaylorModelDP>{x});
         ARIADNE_TESTING_EXPECT_EQUAL(branches.size(), SizeType{2});
         for (const auto& branch: branches) {
@@ -178,7 +92,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {1, NeuralActivation::Relu}
         }),
             {1.0, 0.0});
-        const auto branches = NeuralValidatedEvaluator(model).branched_taylor(
+        const auto branches = NeuroSymbolicEvaluator(model).branched_taylor(
             Vector<ValidatedTaylorModelDP>{x});
         ARIADNE_TESTING_EXPECT_EQUAL(branches.size(), SizeType{2});
         // At parameter s=+0.5 an admissible input is s-1=-0.5.
@@ -202,7 +116,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {1, NeuralActivation::Relu}
         }),
             {1.0, 3.0});
-        const auto stable_branches = NeuralValidatedEvaluator(stable).branched_taylor(
+        const auto stable_branches = NeuroSymbolicEvaluator(stable).branched_taylor(
             Vector<ValidatedTaylorModelDP>{x});
         ARIADNE_TESTING_EXPECT_EQUAL(stable_branches.size(), SizeType{1});
         ARIADNE_TESTING_EXPECT_EQUAL(stable_branches[0].number_of_constraints(), SizeType{0});
@@ -211,7 +125,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {2, NeuralActivation::Relu}
         }),
             {1.0, -1.0, 0.0, 0.0});
-        NeuralValidatedEvaluator evaluator(two_neuron_model);
+        NeuroSymbolicEvaluator evaluator(two_neuron_model);
         const auto branches = evaluator.branched_taylor(Vector<ValidatedTaylorModelDP>{x}, 4u);
         ARIADNE_TESTING_EXPECT_EQUAL(branches.size(), SizeType{4});
         for (const auto& branch: branches)
@@ -228,7 +142,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {1, NeuralActivation::Relu}
         }),
             {1.0, 0.0});
-        NeuralValidatedEvaluator evaluator(model);
+        NeuroSymbolicEvaluator evaluator(model);
         const auto graph = evaluator.constrained_taylor(
             Vector<ValidatedTaylorModelDP>{x});
         // Parameters: Taylor coordinate s, uncertain input x, ReLU output y.
@@ -267,7 +181,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {1, NeuralActivation::Relu}
         }),
             {1.0, 0.0});
-        const auto graph = NeuralValidatedEvaluator(one).constrained_taylor(
+        const auto graph = NeuroSymbolicEvaluator(one).constrained_taylor(
             Vector<ValidatedTaylorModelDP>{uncertain});
         ARIADNE_TESTING_EXPECT_EQUAL(graph.number_of_constraints(), SizeType{4});
         // At s=+0.5, the remainder permits both x=+0.5 and x=-0.5.
@@ -291,7 +205,7 @@ class TestTaylor : public Testing::ContextFixture {
                                  {2, NeuralActivation::Relu}
         }),
             {1.0, -1.0, 0.0, 0.0});
-        const auto two_graph = NeuralValidatedEvaluator(two_neuron_model)
+        const auto two_graph = NeuroSymbolicEvaluator(two_neuron_model)
                                    .constrained_taylor(Vector<ValidatedTaylorModelDP>{uncertain});
         ARIADNE_TESTING_EXPECT_EQUAL(two_graph.number_of_parameters(), SizeType{4});
         ARIADNE_TESTING_EXPECT_EQUAL(two_graph.number_of_constraints(), SizeType{7});
@@ -302,7 +216,7 @@ class TestTaylor : public Testing::ContextFixture {
         const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
         const auto x = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
         const auto other = ValidatedTaylorModelDP::coordinate(2u, 0u, swp);
-        NeuralValidatedEvaluator evaluator(NeuralParameterSnapshot(
+        NeuroSymbolicEvaluator evaluator(NeuralParameterSnapshot(
             NeuralNetwork(2, {
                                  {1, NeuralActivation::Identity}
         }),
@@ -316,7 +230,7 @@ class TestTaylor : public Testing::ContextFixture {
             ARIADNE_TESTING_EXPECT_THROWS(std::invalid_argument,
                                           (void)evaluator.constrained_taylor(input));
         }
-        NeuralValidatedEvaluator negative(NeuralParameterSnapshot(
+        NeuroSymbolicEvaluator negative(NeuralParameterSnapshot(
             NeuralNetwork(1, {
                                  {1, NeuralActivation::Relu}
         }),
@@ -330,7 +244,7 @@ class TestTaylor : public Testing::ContextFixture {
 
         // The first branch splits at the second layer, while the next one
         // cancels to zero: the final insertion must still enforce the cap.
-        NeuralValidatedEvaluator mixed(NeuralParameterSnapshot(
+        NeuroSymbolicEvaluator mixed(NeuralParameterSnapshot(
             NeuralNetwork(1, {
                                  {2, NeuralActivation::Relu},
                                  {1, NeuralActivation::Relu}
@@ -347,7 +261,7 @@ class TestTaylor : public Testing::ContextFixture {
         const auto x = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
         for (auto activation: {NeuralActivation::Identity, NeuralActivation::Tanh,
                                NeuralActivation::Sigmoid, NeuralActivation::Softplus}) {
-            NeuralValidatedEvaluator evaluator(NeuralParameterSnapshot(
+            NeuroSymbolicEvaluator evaluator(NeuralParameterSnapshot(
                 NeuralNetwork(1, {
                                      {1, activation}
             }),
@@ -358,7 +272,8 @@ class TestTaylor : public Testing::ContextFixture {
             ARIADNE_TESTING_EXPECT_EQUAL(branches[0].number_of_constraints(), 0u);
             ARIADNE_TESTING_EXPECT_EQUAL(graph.number_of_parameters(), 2u);
             ARIADNE_TESTING_EXPECT_EQUAL(graph.number_of_constraints(), 1u);
-            const auto reference = evaluator.bounds(FloatDPBoundsVector{FloatDPBounds(0, dp)})[0u];
+            const auto reference_vector = NeuralValidatedEvaluator(evaluator.snapshot()).bounds(FloatDPBoundsVector{FloatDPBounds(0, dp)});
+            const auto reference = reference_vector[0u];
             for (const auto& value: std::vector<FloatDPBounds>{
                      branches[0].function()(Vector<FloatDPBounds>{FloatDPBounds(0, dp)})[0u],
                      graph.function()(Vector<FloatDPBounds>{FloatDPBounds(0, dp), FloatDPBounds(0, dp)})[0u]}) {
@@ -371,7 +286,7 @@ class TestTaylor : public Testing::ContextFixture {
     void test_nonfinite_taylor_and_graph_overflow() {
         const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
         const auto x = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
-        NeuralValidatedEvaluator evaluator(NeuralParameterSnapshot(
+        NeuroSymbolicEvaluator evaluator(NeuralParameterSnapshot(
             NeuralNetwork(1, {
                                  {1, NeuralActivation::Identity}
         }),
@@ -383,7 +298,7 @@ class TestTaylor : public Testing::ContextFixture {
                                               1u, FloatDPBounds(ExactDouble(value), dp), swp));
         }
         for (double weight: {-1e308, 1e308}) {
-            NeuralValidatedEvaluator overflow(NeuralParameterSnapshot(
+            NeuroSymbolicEvaluator overflow(NeuralParameterSnapshot(
                 NeuralNetwork(1, {
                                      {1, NeuralActivation::Identity}
             }),
@@ -396,32 +311,14 @@ class TestTaylor : public Testing::ContextFixture {
         upper_overflow.set_value(FloatDP(ExactDouble(1e308), dp));
         upper_overflow.set_gradient(0u, FloatDP(ExactDouble(1e308), dp));
         ARIADNE_TESTING_EXPECT_THROWS(std::overflow_error,
-                                      (void)evaluator.taylor(Vector<ValidatedTaylorModelDP>{upper_overflow}));
+                                      (void)NeuralValidatedEvaluator(evaluator.snapshot()).taylor(Vector<ValidatedTaylorModelDP>{upper_overflow}));
     }
 
-    void test_input_remainder_is_preserved() {
-        const Sweeper<FloatDP> swp = ThresholdSweeper<FloatDP>(dp, 1e-12);
-        auto uncertain = ValidatedTaylorModelDP::coordinate(1u, 0u, swp);
-        uncertain.set_error(1u);
-        NeuralParameterSnapshot model(
-            NeuralNetwork(1, {
-                                 {1, NeuralActivation::Identity}
-        }),
-            {2.0, 0.5});
-        const auto output = NeuralValidatedEvaluator(model).taylor(
-            Vector<ValidatedTaylorModelDP>{uncertain});
-        const auto value = evaluate(output[0],
-                                    Vector<FloatDPBounds>{FloatDPBounds(0, dp)});
-        ARIADNE_TESTING_PROVE(value.lower_raw().get_d() <= -1.5);
-        ARIADNE_TESTING_PROVE(value.upper_raw().get_d() >= 2.5);
-    }
+
 };
 
 int main(int argc, char** argv) {
     ARIADNE_TESTING_SUITE("taylor");
-    ARIADNE_TESTING_ADD_TEST(TestTaylor, test_affine_map_preserves_dependencies);
-    ARIADNE_TESTING_ADD_TEST(TestTaylor, test_all_activations_are_validated);
-    ARIADNE_TESTING_ADD_TEST(TestTaylor, test_input_remainder_is_preserved);
     ARIADNE_TESTING_ADD_TEST(TestTaylor, test_constrained_relu_branches);
     ARIADNE_TESTING_ADD_TEST(TestTaylor, test_remainder_safe_relu_guards);
     ARIADNE_TESTING_ADD_TEST(TestTaylor, test_stable_relu_and_multineuron_branch_limit);

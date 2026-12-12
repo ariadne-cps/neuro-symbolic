@@ -1,28 +1,28 @@
 /***************************************************************************
- *            tutorial_neural_set.cpp
+ *            tutorial_neuro_symbolic.cpp
  *
  *  Copyright  2026  Luca Geretti
  *
  ****************************************************************************/
 
 /*
- *  This file is part of Ariadne Neural Set.
+ *  This file is part of Ariadne Neuro-Symbolic.
  *
- *  Ariadne Neural Set is free software: you can redistribute it and/or
+ *  Ariadne Neuro-Symbolic is free software: you can redistribute it and/or
  *  modify it under the terms of the GNU General Public License as published
  *  by the Free Software Foundation, either version 3 of the License, or
  *  (at your option) any later version.
  *
- *  Ariadne Neural Set is distributed in the hope that it will be useful,
+ *  Ariadne Neuro-Symbolic is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
  *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  *  GNU General Public License for more details.
  *
  *  You should have received a copy of the GNU General Public License
- *  along with Ariadne Neural Set. If not, see <https://www.gnu.org/licenses/>.
+ *  along with Ariadne Neuro-Symbolic. If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** @file tutorial/tutorial_neural_set.cpp
+/** @file tutorial/tutorial_neuro_symbolic.cpp
  *  @brief Demonstrate validated neural bounds and Taylor-model evaluation.
  */
 
@@ -34,12 +34,12 @@
 #include "numeric/builtin.hpp"
 #include "numeric/floats.hpp"
 
-#include "ariadne-neural-set.hpp"
+#include "ariadne-neuro-symbolic.hpp"
 
 using namespace Ariadne;
 
 int main() {
-    std::cout << "NeuralSet " << neural_set_version() << '\n';
+    std::cout << "NeuroSymbolic " << neuro_symbolic_version() << '\n';
 
     // 1. A smooth frozen network. Every stored binary64 coefficient denotes
     //    its exact dyadic real value in validated evaluation.
@@ -79,7 +79,7 @@ int main() {
                              {1, NeuralActivation::Relu}
     }),
         {1.0, 0.0});
-    NeuralValidatedEvaluator relu_evaluator(relu);
+    NeuroSymbolicEvaluator relu_evaluator(relu);
     const auto implicit = relu_evaluator.constrained_taylor(
         Vector<ValidatedTaylorModelDP>{x});
     std::cout << "Implicit ReLU parameters: "
